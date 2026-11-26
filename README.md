@@ -199,7 +199,7 @@ These credentials are for local/demo use only. Change them before any real deplo
 Backend:
 
 ```env
-DATABASE_URL=postgresql://erp_user:erp_password@localhost:5432/mini_erp?schema=public
+DATABASE_URL=postgresql://erp_user:erp_password@localhost:5432/erp_db?schema=public
 JWT_SECRET=replace-this-with-a-long-random-secret
 PORT=5000
 FRONTEND_URL=http://localhost:5173

@@ -1,9 +1,13 @@
-import app from "./app";
-import { seedIfEmpty } from "./utils/seed";
+import dotenv from "dotenv";
 
-const port = Number(process.env.PORT ?? 5000);
+dotenv.config();
 
 async function start() {
+  const { default: app } = await import("./app");
+  const { seedIfEmpty } = await import("./utils/seed");
+
+  const port = Number(process.env.PORT ?? 5000);
+
   await seedIfEmpty();
 
   app.listen(port, () => {
@@ -12,4 +16,3 @@ async function start() {
 }
 
 start();
-

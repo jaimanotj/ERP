@@ -120,18 +120,42 @@ export async function getCustomer(
   res: Response
 ) {
   try {
+    const rawId = req.params.id;
+
+    // Validate the customer ID parameter
+    if (
+      typeof rawId !== "string" ||
+      !/^\d+$/.test(rawId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid customer ID is required",
+      });
+    }
+
+    const customerId = Number(rawId);
+
+    if (
+      !Number.isSafeInteger(customerId) ||
+      customerId <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Customer ID must be a positive integer",
+      });
+    }
+
+    // Retrieve customer and follow-ups
     const customer =
       await prisma.customer.findUnique({
         where: {
-          id: Number(req.params.id),
+          id: customerId,
         },
-
         include: {
           followUps: {
             orderBy: {
               createdAt: "desc",
             },
-
             include: {
               createdBy: {
                 select: {
@@ -152,21 +176,16 @@ export async function getCustomer(
       });
     }
 
-    return res.json({
+    return res.status(200).json({
       success: true,
       data: customer,
     });
-  } catch (error: any) {
-    console.error(
-      "Get customer error:",
-      error
-    );
+  } catch (error: unknown) {
+    console.error("Get customer error:", error);
 
-    return res.status(400).json({
+    return res.status(500).json({
       success: false,
-      message:
-        error?.message ||
-        "Failed to get customer",
+      message: "Failed to retrieve customer",
     });
   }
 }
