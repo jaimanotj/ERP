@@ -1,18 +1,18 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: mini-erp-postgres
+    container_name: erp-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: erp_user
       POSTGRES_PASSWORD: erp_password
-      POSTGRES_DB: mini_erp
+      POSTGRES_DB: erp_db
     ports:
       - "5432:5432"
     volumes:
       - erp_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U erp_user -d mini_erp"]
+      test: ["CMD-SHELL", "pg_isready -U erp_user -d erp_db"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -20,10 +20,10 @@ services:
   backend:
     build:
       context: ./backend
-    container_name: mini-erp-backend
+    container_name: erp-backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://erp_user:erp_password@postgres:5432/mini_erp
+      DATABASE_URL: postgresql://erp_user:erp_password@postgres:5432/erp_db
       JWT_SECRET: super-secret-key-mini-erp-2026
       PORT: 5000
       FRONTEND_URL: http://localhost:5173
@@ -36,12 +36,14 @@ services:
   frontend:
     build:
       context: ./frontend
-    container_name: mini-erp-frontend
+      args:
+        VITE_API_URL: http://localhost:5000/api
+    container_name: erp-frontend
     restart: unless-stopped
     environment:
-      VITE_API_URL: http://localhost:5000
+      VITE_API_URL: http://localhost:5000/api
     ports:
-      - "5173:5173"
+      - "5173:80"
     depends_on:
       - backend
 

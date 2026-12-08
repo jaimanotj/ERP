@@ -1,20 +1,34 @@
-FROM node:20-alpine
-
+#-------- Stage 1: Build --------
+FROM node:20-alpine AS builder
 WORKDIR /app
 
-COPY package*.json ./
-
+# Install all dependencies 
+COPY package*.json ./ 
 RUN npm ci
 
-COPY . .
+# Copy source and config files needed for Vite build
+COPY index.html ./
+COPY tsconfig*.json ./
+COPY vite.config.* ./
+COPY src ./src
 
+# Bake API URL into the static JS bundle at build time
 ARG VITE_API_URL
 ENV VITE_API_URL=$VITE_API_URL
-
 RUN npm run build
 
-RUN npm install -g serve
+#-------- Stage 2: Production Runtime --------
+FROM nginx:alpine AS runner
 
-EXPOSE 5173
+# Replace the default Nginx server configuration
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-CMD ["serve", "-s", "dist", "-l", "5173"]
+# Copy compiled Vite output to Nginx's web root
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+# Nginx listens on port 80 inside the container
+EXPOSE 80
+
+#Run Nginx in the foreground so Docker can manage the process
+
+CMD ["nginx", "-g", "daemon off;"]
