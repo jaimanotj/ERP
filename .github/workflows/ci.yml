@@ -40,17 +40,10 @@ jobs:
 
 # Stage 2: Start and Prepare Services
       - name: Build and Start Services
-        run: docker compose up -d --build
+        run: docker compose up -d --build --wait
 
       - name: Inspect Running Containers
         run: docker ps
-
-      - name: Wait for Frontend and Backend to be Ready
-        run: |
-          echo "Waiting for Frontend..."
-          curl --retry 30 --retry-delay 2 --retry-all-errors -f http://localhost:5173
-          echo "Waiting for Backend..."
-          curl --retry 30 --retry-delay 2 --retry-all-errors -f http://localhost:${{ vars.BACKEND_PORT }}/api/health
 
 # Stage 3: Run Playwright Tests
       - name: Run Playwright Tests
