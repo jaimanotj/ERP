@@ -3,14 +3,36 @@ name: ERP CI
 on: [push]
 
 jobs:
-  buid and test:
+  buid-and-test:
     runs-on: ubuntu-latest
+    env:
+      VITE_API_URL: ${{ vars.VITE_API_URL }}
+      DATABASE_URL: "postgresql://${{ secrets.POSTGRES_USER }}:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/${{ secrets.POSTGRES_DB }}?schema=public"
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      PORT: ${{ vars.BACKEND_PORT }}
+      FRONTEND_URL: ${{ vars.FRONTEND_URL }}
     steps:
-      - uses: actions/checkout@v6
-  
+      - uses: actions/checkout@v7
+      
+# Stage 1: Install root dependencies
       - name: Setup Node.js version
         uses: actions/setup-node@v7
         with:
           node-version: '^26.6.11'
+
       - name: Install dependencies
         run: npm ci
+
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps
+
+# Stage 2: Start and Prepare Services
+      - name: Build and Start Services
+        run: docker compose up -d --build
+
+      - name: Inspect Running Containers
+        run: docker ps
+
+      - name: Show logs on Failure
+        if: failure()
+        run: docker compose logs
