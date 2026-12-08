@@ -38,7 +38,7 @@ jobs:
       - name: Install Playwright Browsers
         run: npx playwright install chromium --with-deps
 
-# Stage 2: Start and Prepare Services
+# Stage 2: Start & Prepare Services
       - name: Build and Start Services
         run: docker compose up -d --build --wait
 
@@ -49,15 +49,18 @@ jobs:
       - name: Run Playwright Tests
         run: npx playwright test
 
+# Stage 4: Failure Logs
+      - name: Show logs on Failure
+        if: failure()
+        run: docker compose logs -t --no-color --tail 200 | tee docker-logs.txt
+
       - name: Upload Playwright Test Report
         uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
-          path: playwright-report/
+          path: |
+            playwright-report/
+            test-results/
+            docker-logs.txt
           retention-days: 1
-
-# Stage 4: Docker Failure Logs
-      - name: Show logs on Failure
-        if: failure()
-        run: docker compose logs
