@@ -11,12 +11,13 @@ jobs:
       POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
       BACKEND_PORT: ${{ vars.BACKEND_PORT }}
       VITE_API_URL: ${{ vars.VITE_API_URL }}
-      DATABASE_URL: "postgresql://${{ secrets.POSTGRES_USER }}:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/${{ secrets.POSTGRES_DB }}?schema=public"
       JWT_SECRET: ${{ secrets.JWT_SECRET }}
       PORT: ${{ vars.BACKEND_PORT }}
       FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+      DATABASE_URL: "postgresql://${{ secrets.POSTGRES_USER }}:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/${{ secrets.POSTGRES_DB }}?schema=public"
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout Repository
+        uses: actions/checkout@v7
       
 # Stage 1: Install root dependencies
       - name: Setup Node.js version
@@ -28,7 +29,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright Browsers
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium --with-deps
 
 # Stage 2: Start and Prepare Services
       - name: Build and Start Services
@@ -44,6 +45,7 @@ jobs:
           echo "Waiting for Backend..."
           curl --retry 30 --retry-delay 2 --retry-all-errors -f http://localhost:${{ vars.BACKEND_PORT }}/api/health
 
+# Stage 3: Run Playwright Tests
       - name: Run Playwright Tests
         run: npx playwright test
 
@@ -55,6 +57,7 @@ jobs:
           path: playwright-report/
           retention-days: 1
 
+# Stage 4: Docker Failure Logs
       - name: Show logs on Failure
         if: failure()
         run: docker compose logs
