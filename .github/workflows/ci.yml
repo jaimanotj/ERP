@@ -2,6 +2,9 @@ name: ERP CI
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
@@ -37,7 +40,9 @@ jobs:
 
 # Stage 2: Start & Prepare Services
       - name: Build and Start Services
-        run: docker compose up -d --build --wait
+        run: |
+          set -o pipefail
+          docker compose up -d --build --wait 2>&1 | tee docker-compose.log
 
       - name: Inspect Running Containers
         run: docker ps
@@ -59,6 +64,12 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            docker-compose.log
             docker-logs.txt
           if-no-files-found: ignore
           retention-days: 1
+
+# Stage 5: Cleanup
+      - name: Cleanup Docker Resources
+        if: ${{ always() }}
+        run: docker compose down -v --remove-orphans
