@@ -28,7 +28,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright Browsers
-        run: npx playwright install --with-deps
+        run: npx playwright install --with-deps chromium
 
 # Stage 2: Start and Prepare Services
       - name: Build and Start Services
@@ -36,6 +36,24 @@ jobs:
 
       - name: Inspect Running Containers
         run: docker ps
+
+      - name: Wait for Frontend and Backend to be Ready
+        run: |
+          echo "Waiting for Frontend..."
+          curl --retry 30 --retry-delay 2 --retry-all-errors -f http://localhost:5173
+          echo "Waiting for Backend..."
+          curl --retry 30 --retry-delay 2 --retry-all-errors -f http://localhost:${{ vars.BACKEND_PORT }}/api/health
+
+      - name: Run Playwright Tests
+        run: npx playwright test
+
+      - name: Upload Playwright Test Report
+        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 1
 
       - name: Show logs on Failure
         if: failure()
