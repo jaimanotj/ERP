@@ -49,7 +49,7 @@ jobs:
 
 # Stage 3: Run Playwright Tests
       - name: Run Playwright Tests
-        run: npx playwright test
+        run: npx playwright test --fail-on-flaky-tests
 
 # Stage 4: Failure Logs
       - name: Show logs on Failure
