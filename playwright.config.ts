@@ -9,7 +9,10 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: 1,
 
-  reporter: 'html',
+  // 1. Shows live pass/fail counts in GitHub logs AND generates the HTML report
+  reporter: process.env.CI 
+    ? [['list'], ['html', { open: 'never' }], ['github']] 
+    : [['list'], ['html']],
 
   use: {
     baseURL: 'http://localhost:5173',
