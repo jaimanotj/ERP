@@ -30,7 +30,7 @@ services:
     ports:
       - "${BACKEND_PORT}:${BACKEND_PORT}"
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5000/api/health || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:${BACKEND_PORT}/api/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -51,7 +51,7 @@ services:
     ports:
       - "5173:80"
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5173 || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 3
