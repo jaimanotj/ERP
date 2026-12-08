@@ -3,8 +3,8 @@ import dotenv from "dotenv";
 dotenv.config();
 
 async function start() {
-  const { default: app } = await import("./app");
-  const { seedIfEmpty } = await import("./utils/seed");
+  const { default: app } = await import("./app.js");
+  const { seedIfEmpty } = await import("./utils/seed.js");
 
   const port = Number(process.env.PORT ?? 5000);
 
