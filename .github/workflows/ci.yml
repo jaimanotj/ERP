@@ -2,9 +2,6 @@ name: ERP CI
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
   pull_request:
     branches:
       - main
@@ -54,13 +51,14 @@ jobs:
         if: failure()
         run: docker compose logs -t --no-color --tail 200 | tee docker-logs.txt
 
-      - name: Upload Playwright Test Report
+      - name: Upload Artifacts
         uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: erp-project-report
           path: |
             playwright-report/
             test-results/
             docker-logs.txt
+          if-no-files-found: ignore
           retention-days: 1
