@@ -14,20 +14,21 @@ on:
     branches:
       - main
 
+env:
+  POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+  POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+  POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+  BACKEND_PORT: ${{ vars.BACKEND_PORT }}
+  VITE_API_URL: ${{ vars.VITE_API_URL }}
+  JWT_SECRET: ${{ secrets.JWT_SECRET }}
+  PORT: ${{ vars.BACKEND_PORT }}
+  FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+  DATABASE_URL: "postgresql://${{ secrets.POSTGRES_USER }}:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/${{ secrets.POSTGRES_DB }}?schema=public"
+  
 jobs:
 # Job1:- Build and Test the application
   build-and-test:
     runs-on: ubuntu-latest
-    env:
-      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-      POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-      BACKEND_PORT: ${{ vars.BACKEND_PORT }}
-      VITE_API_URL: ${{ vars.VITE_API_URL }}
-      JWT_SECRET: ${{ secrets.JWT_SECRET }}
-      PORT: ${{ vars.BACKEND_PORT }}
-      FRONTEND_URL: ${{ vars.FRONTEND_URL }}
-      DATABASE_URL: "postgresql://${{ secrets.POSTGRES_USER }}:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/${{ secrets.POSTGRES_DB }}?schema=public"
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -91,17 +92,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    env:
-      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-      POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-      BACKEND_PORT: ${{ vars.BACKEND_PORT }}
-      VITE_API_URL: ${{ vars.VITE_API_URL }}
-      JWT_SECRET: ${{ secrets.JWT_SECRET }}
-      PORT: ${{ vars.BACKEND_PORT }}
-      FRONTEND_URL: ${{ vars.FRONTEND_URL }}
-      DATABASE_URL: "postgresql://${{ secrets.POSTGRES_USER }}:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/${{ secrets.POSTGRES_DB }}?schema=public"
-      REGISTRY: "ghcr.io"
     steps:
 
 ## Stage 1: Start & Prepare Services
