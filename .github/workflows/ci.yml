@@ -70,7 +70,7 @@ jobs:
           PROJECT_NAME=${REPO_LOWER#*/}
           SHORT_SHA="sha-${GITHUB_SHA::7}"
 
-          for SERVICE in frontend backend; do
+          for SERVICE in backend frontend; do
             LOCAL_IMAGE="${PROJECT_NAME}-${SERVICE}:latest"
             REMOTE_IMAGE="${{ env.REGISTRY }}/${REPO_LOWER}/${SERVICE}"
 
