@@ -2,6 +2,11 @@ name: ERP CI
 
 on:
   workflow_dispatch:
+    inputs:
+      push_images:
+        description: 'Push Docker images to GHCR'
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -10,11 +15,9 @@ on:
       - main
 
 jobs:
+# Job1:- Build and Test the application
   build-and-test:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     env:
       POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -24,13 +27,12 @@ jobs:
       JWT_SECRET: ${{ secrets.JWT_SECRET }}
       PORT: ${{ vars.BACKEND_PORT }}
       FRONTEND_URL: ${{ vars.FRONTEND_URL }}
-      REGISTRY: ${{ vars.REGISTRY }}
       DATABASE_URL: "postgresql://${{ secrets.POSTGRES_USER }}:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/${{ secrets.POSTGRES_DB }}?schema=public"
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
       
-# Stage 1: Install root dependencies
+## Stage 1: Install root dependencies
       - name: Setup Node.js version
         uses: actions/setup-node@v7
         with:
@@ -42,46 +44,23 @@ jobs:
       - name: Install Playwright Browsers
         run: npx playwright install chromium --with-deps
 
-# Stage 2: Start & Prepare Services
+## Stage 2: Start & Prepare Services
       - name: Build and Start Services
         run: |
           set -o pipefail
           docker compose up -d --build --wait 2>&1 | tee docker-compose.log
 
+      - name: Inspect Docker images
+        run: docker images
+
       - name: Inspect Running Containers
         run: docker ps
 
-# Stage 3: Run Playwright Tests
+## Stage 3: Run Playwright Tests
       - name: Run Playwright Tests
         run: npx playwright test --fail-on-flaky-tests
 
-# Stage 4: Docker Image Publishing
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Tag and Push Images to GHCR
-        run: |
-          set -e
-          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
-          PROJECT_NAME=${REPO_LOWER#*/}
-          SHORT_SHA="sha-${GITHUB_SHA::7}"
-
-          for SERVICE in backend frontend; do
-            LOCAL_IMAGE="${PROJECT_NAME}-${SERVICE}:latest"
-            REMOTE_IMAGE="${{ env.REGISTRY }}/${REPO_LOWER}/${SERVICE}"
-
-            docker tag "$LOCAL_IMAGE" "${REMOTE_IMAGE}:${SHORT_SHA}"
-            docker tag "$LOCAL_IMAGE" "${REMOTE_IMAGE}:latest"
-
-            docker push "${REMOTE_IMAGE}:${SHORT_SHA}"
-            docker push "${REMOTE_IMAGE}:latest"
-          done
-
-# Stage 5: Failure Logs
+## Stage 4: Failure Logs
       - name: Show logs on Failure
         if: failure()
         run: docker compose logs -t --no-color --tail 200 | tee docker-logs.txt
@@ -99,7 +78,53 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-# Stage 6: Cleanup
+## Stage 5: Cleanup
       - name: Cleanup Docker Resources
         if: always()
         run: docker compose down -v --remove-orphans
+
+
+# Job2:- Login to GHCR and Publish Images
+  publish-image:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY: "ghcr.io"
+    steps:
+
+## Stage 1: Start & Prepare Services
+    - name: Build and Start Services
+      run: |
+        set -o pipefail
+        docker compose up -d --build --wait 2>&1 | tee docker-compose.log
+
+## Stage 2: Docker Image Publishing
+    - name: Login to GitHub Container Registry
+      if: (github.event_name != 'pull_request') && (inputs.push_images == true)
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Tag and Push Images to GHCR
+      if: (github.event_name != 'pull_request') && (inputs.push_images == true)
+      run: |
+        set -e
+        REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+        PROJECT_NAME=${REPO_LOWER#*/}
+        FULL_SHA="sha-${GITHUB_SHA}"
+
+        for SERVICE in backend frontend; do
+          LOCAL_IMAGE="${PROJECT_NAME}-${SERVICE}:latest"
+          REMOTE_IMAGE="${{ env.REGISTRY }}/${REPO_LOWER}/${SERVICE}"
+
+          docker tag "$LOCAL_IMAGE" "${REMOTE_IMAGE}:${FULL_SHA}"
+          docker tag "$LOCAL_IMAGE" "${REMOTE_IMAGE}:latest"
+
+          docker push "${REMOTE_IMAGE}:${FULL_SHA}"
+          docker push "${REMOTE_IMAGE}:latest"
+        done
