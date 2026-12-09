@@ -96,6 +96,9 @@ jobs:
     steps:
 
 ## Stage 1: Start & Prepare Services
+    - name: Checkout Repository
+      uses: actions/checkout@v7
+        
     - name: Build and Start Services
       run: |
         set -o pipefail
