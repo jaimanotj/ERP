@@ -21,6 +21,7 @@ jobs:
       JWT_SECRET: ${{ secrets.JWT_SECRET }}
       PORT: ${{ vars.BACKEND_PORT }}
       FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+      REGISTRY: ${{ vars.REGISTRY }}
       DATABASE_URL: "postgresql://${{ secrets.POSTGRES_USER }}:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/${{ secrets.POSTGRES_DB }}?schema=public"
     steps:
       - name: Checkout Repository
@@ -51,14 +52,41 @@ jobs:
       - name: Run Playwright Tests
         run: npx playwright test --fail-on-flaky-tests
 
-# Stage 4: Failure Logs
+# Stage 4: Docker Image Publishing
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        if: failure()
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag and Push Images to GHCR
+        run: |
+          set -e
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          PROJECT_NAME=${REPO_LOWER#*/}
+          SHORT_SHA="sha-${GITHUB_SHA::7}"
+
+          for SERVICE in frontend backend; do
+            LOCAL_IMAGE="${PROJECT_NAME}-${SERVICE}:latest"
+            REMOTE_IMAGE="${{ env.REGISTRY }}/${REPO_LOWER}/${SERVICE}"
+
+            docker tag "$LOCAL_IMAGE" "${REMOTE_IMAGE}:${SHORT_SHA}"
+            docker tag "$LOCAL_IMAGE" "${REMOTE_IMAGE}:latest"
+
+            docker push "${REMOTE_IMAGE}:${SHORT_SHA}"
+            docker push "${REMOTE_IMAGE}:latest"
+          done
+
+# Stage 5: Failure Logs
       - name: Show logs on Failure
         if: failure()
         run: docker compose logs -t --no-color --tail 200 | tee docker-logs.txt
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: !cancelled()
         with:
           name: erp-project-report
           path: |
@@ -69,7 +97,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-# Stage 5: Cleanup
+# Stage 6: Cleanup
       - name: Cleanup Docker Resources
-        if: ${{ always() }}
+        if: always()
         run: docker compose down -v --remove-orphans
