@@ -40,4 +40,4 @@ USER node
 EXPOSE 5000
 
 # Run migrations and start the compiled app directly with node (better signal handling than npm)
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
+CMD ["node", "dist/server.js"]
