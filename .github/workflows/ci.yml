@@ -54,11 +54,21 @@ jobs:
       - name: Inspect Docker images
         run: docker images
 
-      - name: Image details
+      - name: Inspect Backend Image
         run: |
+          echo "=== Backend image size ==="
+          docker image ls erp-backend:latest
+      
+          echo "=== Backend image layers ==="
           docker history erp-backend:latest
-          docker run --rm --entrypoint sh erp-backend:latest -c "du -sh /app/node_modules/* /app/node_modules/@*/* 2>/dev/null | sort -hr | head -20"
-          docker run --rm --entrypoint sh erp-backend:latest -c "npm ls --omit=dev --depth=0"
+      
+          echo "=== Largest installed packages ==="
+          docker run --rm --entrypoint sh erp-backend:latest -c \
+            "du -sh /app/node_modules/* /app/node_modules/@*/* 2>/dev/null | sort -hr | head -20"
+      
+          echo "=== Production dependencies ==="
+          docker run --rm --entrypoint sh erp-backend:latest -c \
+            "npm ls --omit=dev --depth=0"
         
       - name: Inspect Running Containers
         run: docker ps
