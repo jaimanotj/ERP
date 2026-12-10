@@ -13,6 +13,9 @@ on:
   pull_request:
     branches:
       - main
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
@@ -25,6 +28,10 @@ env:
   FRONTEND_URL: ${{ vars.FRONTEND_URL }}
   DATABASE_URL: "postgresql://${{ secrets.POSTGRES_USER }}:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/${{ secrets.POSTGRES_DB }}?schema=public"
   REGISTRY: "ghcr.io"
+
+permissions:
+  contents: read
+
 jobs:
 # Job1:- Build and Test the application
   build-and-test:
@@ -38,6 +45,11 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '^26.6.11'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -50,37 +62,23 @@ jobs:
         run: |
           set -o pipefail
           docker compose up -d --build --wait 2>&1 | tee docker-compose.log
-
-      - name: Inspect Docker images
-        run: docker images
-
-      - name: Inspect Backend Image
-        run: |
-          echo "=== Backend image size ==="
-          docker image ls erp-backend:latest
-      
-          echo "=== Backend image layers ==="
-          docker history erp-backend:latest
-      
-          echo "=== Largest installed packages ==="
-          docker run --rm --entrypoint sh erp-backend:latest -c \
-            "du -sh /app/node_modules/* /app/node_modules/@*/* 2>/dev/null | sort -hr | head -20"
-      
-          echo "=== Production dependencies ==="
-          docker run --rm --entrypoint sh erp-backend:latest -c \
-            "npm ls --omit=dev --depth=0"
         
-      - name: Inspect Running Containers
-        run: docker ps
+      - name: List Docker images and containers
+        run: |
+          docker images
+          docker ps
 
-## Stage 3: Run Playwright Tests
+## Stage 3: Run Playwright tests
       - name: Run Playwright Tests
         run: npx playwright test --fail-on-flaky-tests
 
 ## Stage 4: Failure Logs
-      - name: Show logs on Failure
+      - name: Collect service logs on failure
         if: failure()
-        run: docker compose logs -t --no-color --tail 200 | tee docker-logs.txt
+        run: |
+          docker compose logs -t --no-color --tail 300 postgres > postgres-logs.txt 2>&1 || true
+          docker compose logs -t --no-color --tail 300 backend > backend-logs.txt 2>&1 || true
+          docker compose logs -t --no-color --tail 300 frontend > frontend-logs.txt 2>&1 || true
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v7
@@ -91,7 +89,9 @@ jobs:
             playwright-report/
             test-results/
             docker-compose.log
-            docker-logs.txt
+            postgres-logs.txt
+            backend-logs.txt
+            frontend-logs.txt
           if-no-files-found: ignore
           retention-days: 1
 
@@ -103,7 +103,6 @@ jobs:
 
 # Job2:- Login to GHCR and Publish Images
   publish-image:
-    if: failure() ##Testing
     needs: build-and-test
     runs-on: ubuntu-latest
     permissions:
