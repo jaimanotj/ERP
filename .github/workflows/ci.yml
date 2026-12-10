@@ -59,6 +59,10 @@ jobs:
           docker history erp-backend:latest
           docker run --rm --entrypoint sh erp-backend:latest -c "du -sh /app/node_modules /app/dist /app/prisma"
 
+      - name: Top-level backend Dependencies
+        working-directory: ./backend
+        run: npm ls --omit=dev --depth=0
+        
       - name: Inspect Running Containers
         run: docker ps
 
