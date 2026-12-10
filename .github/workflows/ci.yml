@@ -54,6 +54,11 @@ jobs:
       - name: Inspect Docker images
         run: docker images
 
+      - name: Image details
+        run: |
+          docker history erp-backend:latest
+          docker run --rm --entrypoint sh erp-backend:latest -c "du -sh /app/node_modules /app/dist /app/prisma"
+
       - name: Inspect Running Containers
         run: docker ps
 
@@ -87,6 +92,7 @@ jobs:
 
 # Job2:- Login to GHCR and Publish Images
   publish-image:
+    if: failure() ##Testing
     needs: build-and-test
     runs-on: ubuntu-latest
     permissions:
