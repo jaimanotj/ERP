@@ -135,7 +135,7 @@ jobs:
     - name: Scan ${{ matrix.service }} image with Trivy
       uses: aquasecurity/trivy-action@v0.36.0
       with:
-        image-ref: ${{ env.REGISTRY }}/jaimanotj/erp/${{ matrix.service }}:sha-${{ matrix.service }}
+        image-ref: ${{ env.REGISTRY }}/jaimanotj/erp/${{ matrix.service }}:sha-${GITHUB_SHA}
         format: 'sarif'
         output: 'trivy-${{ matrix.service }}.sarif'
         exit-code: '1'
