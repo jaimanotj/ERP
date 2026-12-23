@@ -109,6 +109,10 @@ jobs:
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [frontend, backend]
     steps:
 
 ## Stage 1: Start & Prepare Services
@@ -127,6 +131,23 @@ jobs:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Scan ${{ matrix.service }} image with Trivy
+      uses: aquasecurity/trivy-action@0.28.0
+      with:
+        image-ref: ${{ env.REGISTRY }}/jaimanotj/erp/${{ matrix.service }}:sha-${{ matrix.service }}
+        format: 'sarif'
+        output: 'trivy-${{ matrix.service }}.sarif'
+        exit-code: '1'
+        ignore-unfixed: true
+        severity: 'CRITICAL,HIGH'
+        
+    - name: Upload ${{ matrix.service }} scan results
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: 'trivy-${{ matrix.service }}.sarif'
+        category: 'trivy-${{ matrix.service }}'
 
     - name: Tag and Push Images to GHCR
       run: |
