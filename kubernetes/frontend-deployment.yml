@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: erp-frontend
+
+spec:
+  replicas: 1
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+
+  selector:
+    matchLabels:
+      app: erp-frontend
+
+  template:
+    metadata:
+      labels:
+        app: erp-frontend
+    
+    spec:
+      containers:
+      - name: frontend
+        image: ghcr.io/jaimanotj/erp/frontend:sha-4782ef999c5bf864021976f03a55efc7fa605fea
+        ports:
+        - containerPort: 80
+
+        envFrom:
+        - configMapRef:
+            name: erp-configmap
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+
+        startupProbe:
+          httpGet:
+            path: /
+            port: 80
+          failureThreshold: 15
+          periodSeconds: 5
+
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          periodSeconds: 10
+
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 15
+          periodSeconds: 20

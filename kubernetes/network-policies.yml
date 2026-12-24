@@ -1,0 +1,77 @@
+#1. Default: Deny All Ingress Traffic in the namespace
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+
+metadata:
+  name: default-deny-ingress
+
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+---
+#2. Allow only erp-backend to access erp-postgres on port 5432
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+
+metadata:
+  name: allow-backend-to-postgres
+
+spec:
+  podSelector:
+    matchLabels:
+      app: erp-postgres
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: erp-backend
+    ports:
+    - protocol: TCP
+      port: 5432
+---
+#3. Allow only ingress to access erp-backend on port 5000
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+
+metadata:
+  name: allow-ingress-to-backend
+
+spec:
+  podSelector:
+    matchLabels:
+      app: erp-backend
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+    ports:
+    - protocol: TCP
+      port: 5000
+---
+#4. Allow ingress to access erp-frontend on port 80
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+
+metadata:
+  name: allow-ingress-to-frontend
+
+spec:
+  podSelector:
+    matchLabels:
+      app: erp-frontend
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+    ports:
+    - protocol: TCP
+      port: 80
