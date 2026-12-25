@@ -215,6 +215,6 @@ jobs:
         run: |
           kubectl get pods,svc,ingress -A -o wide
           kubectl describe pods || true
-          kubectl logs statefulset/erp-postgres --tail=200 true
-          kubectl logs deployment/erp-backend --tail=200 true
-          kubectl logs deployment/erp-frontend --tail=200 true
+          kubectl logs statefulset/erp-postgres --tail=200 || true
+          kubectl logs deployment/erp-backend --tail=200 || true
+          kubectl logs deployment/erp-frontend --tail=200 || true
