@@ -189,21 +189,22 @@ jobs:
       - name: Install Calico CNI & Nginx Ingress Controller
         run: |
           kubectl apply -f calico.yaml
-          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/cloud/deploy.yaml
+          kubectl wait --namespace kube-system --for=condition=ready pod --selector=k8s-app=calico-node --timeout=120s
+
+          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/kind/deploy.yaml
+          kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=120s
 
       - name: Deploy ERP to kind
         env: 
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
         run: |
-          # Install SOPS binary
-          curl -fLo sops https://github.com
+          curl -fLo sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
           chmod +x sops
           sudo mv sops /usr/local/bin/
+          sops --version
 
-          # Decrypt kubernetes secret file
           sops -d -i kubernetes/secret.yml
 
-          # Deploy all k8 manifests
           kubectl apply -f ./kubernetes/
           kubectl rollout status statefulset/erp-postgres --timeout=2m
           kubectl rollout status deployment/erp-backend --timeout=2m
