@@ -15,7 +15,7 @@ export default defineConfig({
     : [['list'], ['html']],
 
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://localhost',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
