@@ -87,15 +87,14 @@ jobs:
           curl -fLo sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
           chmod +x sops
           sudo mv sops /usr/local/bin/
-          sops --version
 
           sops -d -i kubernetes/secret.yml
 
           # Tag & load newly built images into Kind so CI tests THIS commit's code
           docker tag erp-backend:latest erp-backend:ci-test
           docker tag erp-frontend:latest erp-frontend:ci-test
-          kind load docker-image erp-backend:ci-test
-          kind load docker-image erp-frontend:ci-test
+          kind load docker-image erp-backend:ci-test --name chart-testing
+          kind load docker-image erp-frontend:ci-test --name chart-testing
 
           kubectl apply -f ./kubernetes/
           kubectl set image deployment/erp-backend backend=erp-backend:ci-test
