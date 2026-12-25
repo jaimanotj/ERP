@@ -59,28 +59,71 @@ jobs:
       - name: Install Playwright Browsers
         run: npx playwright install chromium --with-deps
 
+      - name: Create kind Cluster
+        uses: helm/kind-action@v1.12.0
+        with:
+          config: kind-config.yaml
+          wait: 60s
+
+      - name: Install Nginx Ingress Controller
+        run: |
+
+          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/kind/deploy.yaml
+          kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=120s
+
 ## Stage 2: Start & Prepare Services
       - name: Build and Start Services
         run: |
           set -o pipefail
-          docker compose up -d --build --wait 2>&1 | tee docker-compose.log
-        
-      - name: List Docker images and containers
+          docker compose build 2>&1 | tee docker-compose.log
+
+##Stage 3: Deploy to kubernetes using kind cluster
+      - name: Deploy ERP to kind
+        env: 
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+        run: |
+          curl -fLo sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
+          chmod +x sops
+          sudo mv sops /usr/local/bin/
+          sops --version
+
+          sops -d -i kubernetes/secret.yml
+
+          # Tag & load newly built images into Kind so CI tests THIS commit's code
+          docker tag erp-backend:latest erp-backend:ci-test
+          docker tag erp-frontend:latest erp-frontend:ci-test
+          kind load docker-image erp-backend:ci-test
+          kind load docker-image erp-frontend:ci-test
+
+          kubectl apply -f ./kubernetes/
+          kubectl set image deployment/erp-backend backend=erp-backend:ci-test
+          kubectl set image deployment/erp-frontend frontend=erp-frontend:ci-test
+
+          kubectl rollout status statefulset/erp-postgres --timeout=2m
+          kubectl rollout status deployment/erp-backend --timeout=2m
+          kubectl rollout status deployment/erp-frontend --timeout=2m
+
+      - name: List Docker images and k8's Pods, Services
         run: |
           docker images
           docker ps
+          kubectl get pods,svc,ingress -A -o wide
+          kubectl describe pods || true
 
-## Stage 3: Run Playwright tests
+## Stage 4: Run Playwright tests
       - name: Run Playwright Tests
+        env:
+          BASE_URL: http://localhost
+          FRONTEND_URL: http://localhost
         run: npx playwright test --fail-on-flaky-tests
 
-## Stage 4: Failure Logs
-      - name: Collect service logs on failure
+## Stage 5: Failure Logs
+      - name: Collect logs on failure
         if: failure()
         run: |
-          docker compose logs -t --no-color --tail 300 postgres > postgres-logs.txt 2>&1 || true
-          docker compose logs -t --no-color --tail 300 backend > backend-logs.txt 2>&1 || true
-          docker compose logs -t --no-color --tail 300 frontend > frontend-logs.txt 2>&1 || true
+          kubectl logs statefulset/erp-postgres --tail=200 > k8-erp-postgres.txt 2>&1 || true
+          kubectl logs deployment/erp-backend --tail=200 > k8-erp-backend.txt 2>&1 || true
+          kubectl logs deployment/erp-frontend --tail=200 > k8-erp-frontend.txt 2>&1 || true
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v7
@@ -91,17 +134,16 @@ jobs:
             playwright-report/
             test-results/
             docker-compose.log
-            postgres-logs.txt
-            backend-logs.txt
-            frontend-logs.txt
+            k8-erp-postgres.txt
+            k8-erp-backend.txt
+            k8-erp-frontend.txt
           if-no-files-found: ignore
           retention-days: 1
 
-## Stage 5: Cleanup
+## Stage 6: Cleanup
       - name: Cleanup Docker Resources
         if: always()
         run: docker compose down -v --remove-orphans
-
 
 # Job2:- Login to GHCR and Publish Images
   publish-image:
@@ -168,53 +210,3 @@ jobs:
           docker push "${REMOTE_IMAGE}:${FULL_SHA}"
           docker push "${REMOTE_IMAGE}:latest"
         done
-
-
-# Job3:- Deploy ERP to kind using Kubernetes manifests
-  kubernetes-deploy:
-    needs: publish-image
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Create kind Cluster
-        uses: helm/kind-action@v1.12.0
-        with:
-          config: kind-config.yaml
-          wait: 60s
-
-      - name: Install Calico CNI & Nginx Ingress Controller
-        run: |
-          kubectl apply -f calico.yaml
-          kubectl wait --namespace kube-system --for=condition=ready pod --selector=k8s-app=calico-node --timeout=120s
-
-          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/kind/deploy.yaml
-          kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=120s
-
-      - name: Deploy ERP to kind
-        env: 
-          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
-        run: |
-          curl -fLo sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
-          chmod +x sops
-          sudo mv sops /usr/local/bin/
-          sops --version
-
-          sops -d -i kubernetes/secret.yml
-
-          kubectl apply -f ./kubernetes/
-          kubectl rollout status statefulset/erp-postgres --timeout=2m
-          kubectl rollout status deployment/erp-backend --timeout=2m
-          kubectl rollout status deployment/erp-frontend --timeout=2m
-
-      - name: Kubernetes logs
-        if: always()
-        run: |
-          kubectl get pods,svc,ingress -A -o wide
-          kubectl describe pods || true
-          kubectl logs statefulset/erp-postgres --tail=200 || true
-          kubectl logs deployment/erp-backend --tail=200 || true
-          kubectl logs deployment/erp-frontend --tail=200 || true
