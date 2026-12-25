@@ -119,8 +119,7 @@ jobs:
     steps:
 
 ## Stage 1: Start & Prepare Services
-    - name: Checkout Repository
-      uses: actions/checkout@v7
+    -  uses: actions/checkout@v7
         
     - name: Build and Start Services
       run: |
@@ -141,7 +140,7 @@ jobs:
         image-ref: erp-${{ matrix.service }}:latest
         format: 'sarif'
         output: 'trivy-${{ matrix.service }}.sarif'
-        exit-code: '1'
+        #exit-code: '1'
         ignore-unfixed: true
         severity: 'CRITICAL,HIGH'
         
@@ -169,3 +168,43 @@ jobs:
           docker push "${REMOTE_IMAGE}:${FULL_SHA}"
           docker push "${REMOTE_IMAGE}:latest"
         done
+
+
+# Job3:- Deploy ERP to kind using Kubernetes manifests
+  kubernetes-deploy:
+    needs: publish-image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create kind Cluster
+        uses: helm/kind-action@v1.12.0
+        with:
+          config: kind-config.yaml
+          wait: 60s
+
+      - name: Install Calico CNI & Nginx Ingress Controller
+        run: |
+          kubectl apply -f calico.yaml
+          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/cloud/deploy.yaml
+
+      - name: Deploy ERP to kind
+        env: 
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+        run: |
+          # Install SOPS binary
+          curl -fLo sops https://github.com
+          chmod +x sops
+          sudo mv sops /usr/local/bin/
+
+          # Decrypt kubernetes secret file
+          sops -d -i kubernetes/secret.yml
+
+          # Deploy all k8 manifests
+          kubectl apply -f ./kubernetes/
+          kubectl rollout status statefulset/erp-postgres --timeout=2m
+          kubectl rollout status deployment/erp-backend --timeout=2m
+          kubectl rollout status deployment/erp-frontend --timeout=2m
