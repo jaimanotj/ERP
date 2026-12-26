@@ -42,7 +42,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
       
-## Stage 1: Install root dependencies
+## Stage 1.1: Install root dependencies
       - name: Setup Node.js version
         uses: actions/setup-node@v7
         with:
@@ -73,13 +73,13 @@ jobs:
           kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/kind/deploy.yaml
           kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=120s
 
-## Stage 2: Start & Prepare Services
-      - name: Build and Start Services
+## Stage 1.2: Start & Prepare Services
+      - name: Build Services using Docker Compose
         run: |
           set -o pipefail
           docker compose build 2>&1 | tee docker-compose.log
 
-##Stage 3: Deploy to kubernetes using kind cluster
+##Stage 1.3: Deploy to kubernetes using kind cluster
       - name: Deploy ERP to kind
         env: 
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
@@ -111,7 +111,7 @@ jobs:
           kubectl get pods,svc,ingress -A -o wide
           kubectl describe pods || true
 
-## Stage 4: Run Playwright tests
+## Stage 1.4: Run tests against kubernetes deployment
       - name: Run Playwright Tests
         env:
           BASE_URL: http://localhost
@@ -120,9 +120,9 @@ jobs:
           ERP_API_URL: http://localhost/api
         run: npx playwright test --fail-on-flaky-tests
 
-## Stage 5: Failure Logs
-      - name: Collect logs on failure
-        if: failure()
+## Stage 1.5: Logs
+      - name: Collect Kubernetes logs
+        if: ${{ !cancelled() }}
         run: |
           kubectl logs statefulset/erp-postgres --tail=200 > k8-erp-postgres.txt 2>&1 || true
           kubectl logs deployment/erp-backend --tail=200 > k8-erp-backend.txt 2>&1 || true
@@ -143,11 +143,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-## Stage 6: Cleanup
-      - name: Cleanup Docker Resources
-        if: always()
-        run: docker compose down -v --remove-orphans
-
 
 # Job2:- Login to GHCR and Publish Images
   publish-image:
@@ -164,15 +159,14 @@ jobs:
         service: [frontend, backend]
     steps:
 
-## Stage 1: Start & Prepare Services
+## Stage 2.1: Start & Prepare Services
     -  uses: actions/checkout@v7
         
-    - name: Build and Start Services
+    - name: Build Services using Docker Compose
       run: |
         set -o pipefail
-        docker compose up -d --build --wait 2>&1 | tee docker-compose.log
+        docker compose build 2>&1 | tee docker-compose.log
 
-## Stage 2: Docker Image Publishing
     - name: Login to GitHub Container Registry
       uses: docker/login-action@v3
       with:
@@ -180,6 +174,7 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
+## Stage 2.2: Scan built image using Trivy
     - name: Scan ${{ matrix.service }} image with Trivy
       uses: aquasecurity/trivy-action@v0.36.0
       with:
@@ -192,11 +187,12 @@ jobs:
         
     - name: Upload ${{ matrix.service }} scan results
       uses: github/codeql-action/upload-sarif@v4
-      if: always()
+      if: ${{ !cancelled() }}
       with:
         sarif_file: 'trivy-${{ matrix.service }}.sarif'
         category: 'trivy-${{ matrix.service }}'
 
+## Stage 2.3: Push scanned image to github
     - name: Tag and Push Images to GHCR
       run: |
         set -e
