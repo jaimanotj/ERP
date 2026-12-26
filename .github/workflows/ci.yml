@@ -148,6 +148,7 @@ jobs:
         if: always()
         run: docker compose down -v --remove-orphans
 
+
 # Job2:- Login to GHCR and Publish Images
   publish-image:
     needs: build-and-test
