@@ -32,7 +32,7 @@ test.describe('Module 1: Authentication and Authorization', () => {
     await page.getByLabel(/password/i).fill(USERS.admin.password);
     await page.getByRole('button', { name: /sign in/i }).click();
     await expect(page).toHaveURL('/');
-    await expect(page.getByText('Dashboard', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   });
 
   test('AUTH-02: Login with an incorrect password is rejected', async ({ request, page }) => {
