@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext } from '@playwright/test';
 import { USERS } from '../e2e/fixtures/test-data';
 
-export const API_URL = process.env.ERP_API_URL ?? 'http://localhost:5000/api';
+export const API_URL = process.env.ERP_API_URL ?? process.env.VITE_API_URL ?? 'http://localhost:5000/api';
 
 const adminEmail = process.env.ERP_TEST_EMAIL ?? USERS.admin.email;
 const adminPassword = process.env.ERP_TEST_PASSWORD ?? USERS.admin.password;

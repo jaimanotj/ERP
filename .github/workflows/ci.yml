@@ -117,6 +117,7 @@ jobs:
           BASE_URL: http://localhost
           FRONTEND_URL: http://localhost
           VITE_API_URL: http://localhost/api
+          ERP_API_URL: http://localhost/api
         run: npx playwright test --fail-on-flaky-tests
 
 ## Stage 5: Failure Logs
